@@ -2,6 +2,9 @@
 
 import { useState, useRef, useEffect } from "react";
 
+// Backend URL: Vercel var NEXT_PUBLIC_API_URL set kar, local madhe localhost vaprla jaato
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "https://vaani-ai-7wa7.onrender.com").replace(/\/$/, "");
+
 type VoiceState = "idle" | "listening" | "processing" | "speaking";
 type Language = "mr" | "hi" | "en";
 
@@ -30,7 +33,7 @@ export default function VoiceScreen() {
 
     const fetchAppointments = async () => {
         try {
-            const res = await fetch("http://localhost:8000/api/appointments");
+            const res = await fetch(API_URL + "/api/appointments");
             const data = await res.json();
             if (data.status === "success") setAllBookings(data.appointments);
         } catch (error) { }
@@ -72,7 +75,7 @@ export default function VoiceScreen() {
             return;
         }
         try {
-            const response = await fetch("http://localhost:8000/api/tts", {
+            const response = await fetch(API_URL + "/api/tts", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ text, language: langCode }),
             });
@@ -87,7 +90,7 @@ export default function VoiceScreen() {
 
     const handleCancelBooking = async (bookingId: string) => {
         try {
-            const response = await fetch("http://localhost:8000/api/cancel_appointment", {
+            const response = await fetch(API_URL + "/api/cancel_appointment", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ booking_id: bookingId }),
             });
@@ -108,7 +111,7 @@ export default function VoiceScreen() {
         setTotalCost((prev) => prev + 0.0004);
 
         try {
-            const llmResponse = await fetch("http://localhost:8000/api/chat", {
+            const llmResponse = await fetch(API_URL + "/api/chat", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ text: userText, language: language, simulate_failure: simulateFailure }),
             });
