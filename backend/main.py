@@ -12,7 +12,6 @@ from google.genai import types
 
 load_dotenv()
 
-# Initialize Clients
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 supabase_url = os.getenv("SUPABASE_URL")
@@ -26,7 +25,10 @@ app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "https://vaani-ai-five-iota.vercel.app"],
+    allow_origins=[
+        "http://localhost:3000",
+        "https://vaani-ai-five-iota.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -76,34 +78,10 @@ SYMPTOMS_DB = {
 }
 
 DOCTORS_DB = {
-    "sharma": {
-        "name": "Dr. Sharma",
-        "specialty": "Cardiologist",
-        "email": "sharma@vaaniai.com",
-        "phone": "+91 9876543210",
-        "availability": "Mon, Wed, Fri (10 AM - 2 PM)"
-    },
-    "patil": {
-        "name": "Dr. Patil",
-        "specialty": "General Physician",
-        "email": "patil@vaaniai.com",
-        "phone": "+91 9876543211",
-        "availability": "Daily (9 AM - 6 PM)"
-    },
-    "deshmukh": {
-        "name": "Dr. Deshmukh",
-        "specialty": "Pediatrician",
-        "email": "deshmukh@vaaniai.com",
-        "phone": "+91 9876543212",
-        "availability": "Tue, Thu (11 AM - 4 PM)"
-    },
-    "kulkarni": {
-        "name": "Dr. Kulkarni",
-        "specialty": "Dermatologist",
-        "email": "kulkarni@vaaniai.com",
-        "phone": "+91 9876543213",
-        "availability": "Saturday (10 AM - 1 PM)"
-    }
+    "sharma": {"name": "Dr. Sharma", "specialty": "Cardiologist", "email": "sharma@vaaniai.com", "phone": "+91 9876543210", "availability": "Mon, Wed, Fri (10 AM - 2 PM)"},
+    "patil": {"name": "Dr. Patil", "specialty": "General Physician", "email": "patil@vaaniai.com", "phone": "+91 9876543211", "availability": "Daily (9 AM - 6 PM)"},
+    "deshmukh": {"name": "Dr. Deshmukh", "specialty": "Pediatrician", "email": "deshmukh@vaaniai.com", "phone": "+91 9876543212", "availability": "Tue, Thu (11 AM - 4 PM)"},
+    "kulkarni": {"name": "Dr. Kulkarni", "specialty": "Dermatologist", "email": "kulkarni@vaaniai.com", "phone": "+91 9876543213", "availability": "Saturday (10 AM - 1 PM)"}
 }
 
 def log_event(action: str, details: str):
@@ -127,7 +105,6 @@ async def speech_to_text(audio: UploadFile = File(...), language: str = Form("mr
 def chat_with_llm(payload: ChatRequest):
     start_time = time.time()
     user_id = payload.user_id
-    
     log_event("USER", payload.text)
     user_text_lower = payload.text.lower()
 
@@ -146,7 +123,6 @@ def chat_with_llm(payload: ChatRequest):
     if "yes" in user_text_lower or "confirm" in user_text_lower or "हो" in user_text_lower or "हाँ" in user_text_lower:
         if user_id in pending_appointments:
             action = pending_appointments[user_id]
-            
             if action["type"] == "book":
                 args = action["args"]
                 if supabase:
@@ -157,17 +133,14 @@ def chat_with_llm(payload: ChatRequest):
                             "time": args.get("time", "10:00"),
                             "user_id": user_id
                         }).execute()
-                        
                         booking_id = response.data[0]["id"]
                         del pending_appointments[user_id]
                         log_event("DATABASE", f"Booking confirmed. ID: {booking_id[:8]}")
-                        
                         reply = f"Confirmed! Your booking ID is {booking_id[:8]}."
                         return {"status": "success", "type": "text", "reply": reply, "booking_id": booking_id, "latency": time.time() - start_time}
                     except Exception as e:
                         log_event("ERROR", str(e))
                         return {"status": "error", "type": "text", "reply": "Database error."}
-            
             elif action["type"] == "cancel":
                 booking_id = action["args"]["booking_id"]
                 if supabase:
@@ -182,90 +155,18 @@ def chat_with_llm(payload: ChatRequest):
     try:
         tools = types.Tool(
             function_declarations=[
-                types.FunctionDeclaration(
-                    name="book_appointment",
-                    description="Prepare a draft for a new appointment.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "date": types.Schema(type=types.Type.STRING, description="ISO date"),
-                            "time": types.Schema(type=types.Type.STRING, description="Time"),
-                            "name": types.Schema(type=types.Type.STRING, description="Patient name"),
-                        },
-                        required=["date", "time", "name"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="cancel_appointment",
-                    description="Cancel an existing appointment using its ID.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "booking_id": types.Schema(type=types.Type.STRING, description="The UUID of the booking"),
-                        },
-                        required=["booking_id"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="reschedule_appointment",
-                    description="Reschedule an existing appointment.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "booking_id": types.Schema(type=types.Type.STRING, description="The UUID of the booking"),
-                            "new_date": types.Schema(type=types.Type.STRING, description="New ISO date"),
-                            "new_time": types.Schema(type=types.Type.STRING, description="New Time"),
-                        },
-                        required=["booking_id", "new_date", "new_time"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_medicine_info",
-                    description="Get information about a medicine, its uses, price, and dosage.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "medicine_name": types.Schema(type=types.Type.STRING, description="Name of the medicine"),
-                        },
-                        required=["medicine_name"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_symptom_advice",
-                    description="Get basic medical advice for a symptom like fever, headache, cold, periods, pregnancy, etc.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "symptom": types.Schema(type=types.Type.STRING, description="The symptom mentioned by the user"),
-                        },
-                        required=["symptom"]
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_all_doctors",
-                    description="Get a list of all available doctors in the clinic.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={}
-                    )
-                ),
-                types.FunctionDeclaration(
-                    name="get_doctor_details",
-                    description="Get detailed information (email, phone, schedule) for a specific doctor.",
-                    parameters=types.Schema(
-                        type=types.Type.OBJECT,
-                        properties={
-                            "doctor_name": types.Schema(type=types.Type.STRING, description="Name of the doctor (e.g. Sharma, Patil)"),
-                        },
-                        required=["doctor_name"]
-                    )
-                )
+                types.FunctionDeclaration(name="book_appointment", description="Prepare a draft for a new appointment.", parameters=types.Schema(type=types.Type.OBJECT, properties={"date": types.Schema(type=types.Type.STRING, description="ISO date"), "time": types.Schema(type=types.Type.STRING, description="Time"), "name": types.Schema(type=types.Type.STRING, description="Patient name")}, required=["date", "time", "name"])),
+                types.FunctionDeclaration(name="cancel_appointment", description="Cancel an existing appointment using its ID.", parameters=types.Schema(type=types.Type.OBJECT, properties={"booking_id": types.Schema(type=types.Type.STRING, description="The UUID of the booking")}, required=["booking_id"])),
+                types.FunctionDeclaration(name="reschedule_appointment", description="Reschedule an existing appointment.", parameters=types.Schema(type=types.Type.OBJECT, properties={"booking_id": types.Schema(type=types.Type.STRING, description="The UUID of the booking"), "new_date": types.Schema(type=types.Type.STRING, description="New ISO date"), "new_time": types.Schema(type=types.Type.STRING, description="New Time")}, required=["booking_id", "new_date", "new_time"])),
+                types.FunctionDeclaration(name="get_medicine_info", description="Get information about a medicine, its uses, price, and dosage.", parameters=types.Schema(type=types.Type.OBJECT, properties={"medicine_name": types.Schema(type=types.Type.STRING, description="Name of the medicine")}, required=["medicine_name"])),
+                types.FunctionDeclaration(name="get_symptom_advice", description="Get basic medical advice for a symptom like fever, headache, cold, periods, pregnancy, etc.", parameters=types.Schema(type=types.Type.OBJECT, properties={"symptom": types.Schema(type=types.Type.STRING, description="The symptom mentioned by the user")}, required=["symptom"])),
+                types.FunctionDeclaration(name="get_all_doctors", description="Get a list of all available doctors in the clinic.", parameters=types.Schema(type=types.Type.OBJECT, properties={})),
+                types.FunctionDeclaration(name="get_doctor_details", description="Get detailed information (email, phone, schedule) for a specific doctor.", parameters=types.Schema(type=types.Type.OBJECT, properties={"doctor_name": types.Schema(type=types.Type.STRING, description="Name of the doctor (e.g. Sharma, Patil)")}, required=["doctor_name"]))
             ]
         )
 
         if user_id not in user_sessions:
             user_sessions[user_id] = []
-            
         user_sessions[user_id].append(types.Content(role="user", parts=[types.Part.from_text(text=payload.text)]))
         if len(user_sessions[user_id]) > 10: 
             user_sessions[user_id] = user_sessions[user_id][-10:]
@@ -300,21 +201,14 @@ def chat_with_llm(payload: ChatRequest):
             if tool_name == "book_appointment":
                 pending_appointments[user_id] = {"type": "book", "args": args}
                 reply = f"Draft ready: Appointment on {args.get('date')} at {args.get('time')}. Shall I confirm this?"
-            
             elif tool_name == "cancel_appointment":
                 pending_appointments[user_id] = {"type": "cancel", "args": args}
                 reply = f"Are you sure you want to cancel booking {args.get('booking_id')[:8]}?"
-            
             elif tool_name == "reschedule_appointment":
                 reply = f"Rescheduling your booking to {args.get('new_date')} at {args.get('new_time')}. (Action Simulated)"
-            
             elif tool_name == "get_medicine_info":
                 med_name = args.get("medicine_name", "").lower()
-                if med_name in MEDICINES_DB:
-                    reply = MEDICINES_DB[med_name]
-                else:
-                    reply = f"Sorry, I don't have information about {med_name}. Please consult a doctor."
-            
+                reply = MEDICINES_DB.get(med_name, f"Sorry, I don't have information about {med_name}. Please consult a doctor.")
             elif tool_name == "get_symptom_advice":
                 symptom = args.get("symptom", "").lower()
                 matched = False
@@ -325,11 +219,9 @@ def chat_with_llm(payload: ChatRequest):
                         break
                 if not matched:
                     reply = f"For {symptom}, please rest and stay hydrated. I recommend booking an appointment with a doctor."
-            
             elif tool_name == "get_all_doctors":
                 doc_list = ", ".join([f"{doc['name']} ({doc['specialty']})" for doc in DOCTORS_DB.values()])
                 reply = f"Our available doctors are: {doc_list}."
-                
             elif tool_name == "get_doctor_details":
                 doc_name = args.get("doctor_name", "").lower()
                 matched_doc = None
@@ -357,12 +249,11 @@ def chat_with_llm(payload: ChatRequest):
 @app.get("/api/appointments")
 def get_appointments(user_id: str = Query(None)):
     if not supabase: return {"status": "error"}
-    
     try:
         query = supabase.table("appointments").select("*")
         if user_id:
             query = query.eq("user_id", user_id)
-            
+        # 👇 FIX: योग्य पद्धत
         response = query.order("created_at", desc=True).limit(10).execute()
         return {"status": "success", "appointments": response.data}
     except Exception as e:
@@ -383,12 +274,10 @@ def cancel_appointment(payload: CancelRequest):
 def generate_tts(payload: TTSRequest):
     api_key = os.getenv("GNANI_API_KEY")
     if not api_key: return {"status": "error"}
-
     lang_code = "mr-IN" if payload.language == "mr" else "hi-IN" if payload.language == "hi" else "en-IN"
     url = "https://api.vachana.ai/api/v1/tts/inference"
     headers = {"Content-Type": "application/json", "X-API-Key-ID": api_key}
     data = {"text": payload.text, "voice": "Nalini", "model": "timbre-v2.5", "language": lang_code, "audio_config": {"container": "wav"}}
-
     try:
         response = requests.post(url, headers=headers, json=data)
         response.raise_for_status()
