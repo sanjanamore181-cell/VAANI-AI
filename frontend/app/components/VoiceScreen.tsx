@@ -15,7 +15,7 @@ interface BookingData { id: string; name: string; date: string; time: string; st
 interface HistoryEntry { query: string; time: string; }
 
 const LANG_LABELS: Record<Language, string> = { mr: "मराठी", hi: "हिंदी", en: "English" };
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001"; // 👈 फॉलबॅक लोकलहोस्ट ठेवला आहे
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
 
 const weeklyData = [
     { day: 'Mon', bookings: 4 }, { day: 'Tue', bookings: 7 }, { day: 'Wed', bookings: 5 },
@@ -109,7 +109,27 @@ export default function VoiceScreen() {
     };
 
     const handleLogout = async () => { await supabase.auth.signOut(); setIsAuthenticated(false); setUserId(null); setEmail(""); setPassword(""); };
-    const handleDemoLogin = async () => { setAuthLoading(true); setUserId("judge-demo-user-id-123"); setIsAuthenticated(true); setAuthLoading(false); };
+
+    // 👇 FIX: बदललेला UUID (Supabase ला हवा असलेला फॉरमॅट)
+    const handleDemoLogin = async () => {
+        setAuthLoading(true);
+        setAuthError("");
+
+        try {
+            const { data, error } = await supabase.auth.signInAnonymously();
+
+            if (error) throw error;
+
+            if (data.user) {
+                setUserId(data.user.id);
+                setIsAuthenticated(true);
+            }
+        } catch (error: any) {
+            setAuthError(error.message || "Demo login failed.");
+        } finally {
+            setAuthLoading(false);
+        }
+    };
 
     const stopAudio = () => { window.speechSynthesis.cancel(); if (audioRef.current) { audioRef.current.pause(); audioRef.current.currentTime = 0; } };
 
